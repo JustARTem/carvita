@@ -13,6 +13,7 @@ import 'package:carvita/core/services/prediction_service.dart';
 import 'package:carvita/core/services/preferences_service.dart';
 import 'package:carvita/core/services/quick_action_service.dart';
 import 'package:carvita/core/theme/app_theme.dart';
+import 'package:carvita/core/widgets/desktop_layout_wrapper.dart';
 import 'package:carvita/data/repositories/maintenance_repository.dart';
 import 'package:carvita/data/repositories/vehicle_repository.dart';
 import 'package:carvita/data/sources/local/database_helper.dart';
@@ -48,6 +49,10 @@ final appSupportedLocales = [
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  
+  // Initialize database for desktop platforms
+  await DatabaseHelper.initializeDatabase();
+  
   final notificationService = NotificationService();
   await notificationService.initialize();
   await notificationService.requestPermissions();

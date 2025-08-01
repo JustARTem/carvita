@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:carvita/data/models/maintenance_plan_item.dart';
 import 'package:carvita/data/models/service_log_entry.dart';
@@ -21,6 +23,14 @@ class DatabaseHelper {
     if (_database != null) return _database!;
     _database = await _initDB();
     return _database!;
+  }
+
+  static Future<void> initializeDatabase() async {
+    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+      // Initialize sqflite_common_ffi for desktop platforms
+      sqfliteFfiInit();
+      databaseFactory = databaseFactoryFfi;
+    }
   }
 
   Future<Database> _initDB() async {
