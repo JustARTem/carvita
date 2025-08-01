@@ -11,7 +11,7 @@ import 'package:carvita/i18n/generated/app_localizations.dart';
 import 'package:carvita/presentation/manager/locale_provider.dart';
 import 'package:carvita/presentation/manager/upcoming_maintenance/upcoming_maintenance_cubit.dart';
 import 'package:carvita/presentation/manager/upcoming_maintenance/upcoming_maintenance_state.dart';
-import 'package:carvita/presentation/screens/common_widgets/main_bottom_navigation_bar.dart';
+import 'package:carvita/presentation/screens/common_widgets/adaptive_navigation.dart';
 
 import 'package:carvita/presentation/manager/vehicle_list/vehicle_cubit.dart'; // For vehicle filter
 import 'package:carvita/presentation/manager/vehicle_list/vehicle_state.dart'
@@ -120,233 +120,537 @@ class _UpcomingMaintenanceListScreenState
   @override
   Widget build(BuildContext context) {
     final localeProvider = context.watch<LocaleProvider>();
-    return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.onPrimary,
-      appBar: AppBar(
-        title: Text(
-          AppLocalizations.of(context)!.upcomingMaintenance,
-          style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
-        ),
-        backgroundColor: Theme.of(context).colorScheme.onPrimary,
-        elevation: 1.0,
-        iconTheme: IconThemeData(
-          color: Theme.of(context).colorScheme.onSurface,
-        ), // Back button color
-        automaticallyImplyLeading: false,
-        actions: [
-          BlocBuilder<VehicleCubit, vehicle_list_state_import.VehicleState>(
-            builder: (context, vehicleState) {
-              if (vehicleState is vehicle_list_state_import.VehicleLoaded) {
-                _allVehicles = vehicleState.vehicles;
-              }
-              return PopupMenuButton<Vehicle?>(
-                icon: Icon(
-                  Icons.filter_list,
-                  color: Theme.of(
-                    context,
-                  ).colorScheme.onSurface.withValues(alpha: 0.7),
-                ),
-                tooltip: AppLocalizations.of(context)!.filterByVehicle,
-                onSelected: (Vehicle? vehicle) {
-                  setState(() {
-                    if (vehicle != null &&
-                        vehicle.id == _allVehiclesSentinel.id) {
-                      _selectedVehicleFilter = null;
-                    } else {
-                      _selectedVehicleFilter = vehicle;
-                    }
-                  });
-                },
-                itemBuilder: (BuildContext context) {
-                  List<PopupMenuEntry<Vehicle?>> items = [];
-                  items.add(
-                    PopupMenuItem<Vehicle?>(
-                      value: _allVehiclesSentinel,
-                      child: Text(AppLocalizations.of(context)!.allVehicles),
-                    ),
-                  );
-                  items.addAll(
-                    _allVehicles.map((Vehicle vehicle) {
-                      return PopupMenuItem<Vehicle?>(
-                        value: vehicle,
-                        child: Text(vehicle.name),
-                      );
-                    }).toList(),
-                  );
-                  return items;
-                },
-              );
-            },
-          ),
-        ],
-        bottom: TabBar(
-          controller: _tabController,
-          labelColor: Theme.of(context).colorScheme.primary,
-          unselectedLabelColor: Theme.of(
-            context,
-          ).colorScheme.onSurface.withValues(alpha: 0.7),
-          indicatorColor: Theme.of(context).colorScheme.primary,
-          indicatorWeight: 2.5,
-          labelStyle: const TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w500,
-          ),
-          onTap: (_) => setState(() {}), // Trigger rebuild to apply filter
-          tabs: [
-            Tab(
-              child: Text(
-                AppLocalizations.of(context)!.nextYear,
-                textAlign: TextAlign.center,
-              ),
-            ),
-            Tab(
-              child: Text(
-                AppLocalizations.of(context)!.thisWeek,
-                textAlign: TextAlign.center,
-              ),
-            ),
-            Tab(
-              child: Text(
-                AppLocalizations.of(context)!.thisMonth,
-                textAlign: TextAlign.center,
-              ),
-            ),
-          ],
-        ),
-      ),
-      body: BlocBuilder<UpcomingMaintenanceCubit, UpcomingMaintenanceState>(
-        builder: (context, state) {
-          if (state is UpcomingMaintenanceLoading) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (state is UpcomingMaintenanceError) {
-            return Center(
-              child: Text(
-                state.message,
-                style: const TextStyle(color: AppColors.urgentReminderText),
-              ),
-            );
-          }
-          if (state is UpcomingMaintenanceLoaded) {
-            final displayedPredictions = _filterPredictions(
-              state.allPredictions,
-            );
-
-            if (displayedPredictions.isEmpty) {
-              return Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Text(
-                    _selectedVehicleFilter == null && _tabController.index == 0
-                        ? AppLocalizations.of(context)!.maintenanceListEmpty
-                        : AppLocalizations.of(
-                          context,
-                        )!.maintenanceListEmptyAfterFilter,
-                    style: TextStyle(
-                      color: Theme.of(
-                        context,
-                      ).colorScheme.onSurface.withValues(alpha: 0.7),
-                      fontSize: 15,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-              );
-            }
-
-            return ListView.builder(
-              padding: const EdgeInsets.all(16),
-              itemCount: displayedPredictions.length,
-              itemBuilder: (context, index) {
-                final prediction = displayedPredictions[index];
-                final vehicleName = prediction.vehicle.name;
-                final itemName = prediction.planItem.itemName;
-                final dueDate = DateFormat.yMMMd(
-                  Localizations.localeOf(context).toLanguageTag(),
-                ).format(prediction.predictedDueDate);
-                final daysRemaining =
-                    prediction.predictedDueDate
-                        .difference(DateTime.now())
-                        .inDays;
-                String dueText =
-                    daysRemaining >= 0
-                        ? AppLocalizations.of(context)!.daysLater(daysRemaining)
-                        : AppLocalizations.of(
-                          context,
-                        )!.daysOverdue(-daysRemaining);
-
-                return Card(
-                  elevation: 1.5,
-                  margin: const EdgeInsets.only(bottom: 12),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: ListTile(
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 10,
-                    ),
-                    title: Text(
-                      itemName,
-                      style: TextStyle(
-                        fontWeight: FontWeight.w500,
-                        color: Theme.of(context).colorScheme.onSurface,
+    
+    return AdaptiveNavigation(
+      currentIndex: 2,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final isDesktop = constraints.maxWidth >= 1270;
+          
+          if (isDesktop) {
+            // Desktop layout
+            return Container(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          AppLocalizations.of(context)!.upcomingMaintenance,
+                          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: Theme.of(context).colorScheme.onSurface,
+                          ),
+                        ),
                       ),
+                      BlocBuilder<VehicleCubit, vehicle_list_state_import.VehicleState>(
+                        builder: (context, vehicleState) {
+                          if (vehicleState is vehicle_list_state_import.VehicleLoaded) {
+                            _allVehicles = vehicleState.vehicles;
+                          }
+                          return PopupMenuButton<Vehicle?>(
+                            icon: Icon(
+                              Icons.filter_list,
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
+                            ),
+                            tooltip: AppLocalizations.of(context)!.filterByVehicle,
+                            onSelected: (Vehicle? vehicle) {
+                              setState(() {
+                                if (vehicle != null &&
+                                    vehicle.id == _allVehiclesSentinel.id) {
+                                  _selectedVehicleFilter = null;
+                                } else {
+                                  _selectedVehicleFilter = vehicle;
+                                }
+                              });
+                            },
+                            itemBuilder: (BuildContext context) {
+                              List<PopupMenuEntry<Vehicle?>> items = [];
+                              items.add(
+                                PopupMenuItem<Vehicle?>(
+                                  value: _allVehiclesSentinel,
+                                  child: Text(AppLocalizations.of(context)!.allVehicles),
+                                ),
+                              );
+                              items.addAll(
+                                _allVehicles.map((Vehicle vehicle) {
+                                  return PopupMenuItem<Vehicle?>(
+                                    value: vehicle,
+                                    child: Text(vehicle.name),
+                                  );
+                                }).toList(),
+                              );
+                              return items;
+                            },
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(12),
                     ),
-                    subtitle: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          vehicleName,
-                          style: TextStyle(
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onSurface.withValues(alpha: 0.8),
+                    child: TabBar(
+                      controller: _tabController,
+                      labelColor: Theme.of(context).colorScheme.primary,
+                      unselectedLabelColor: Theme.of(context).colorScheme.onSurfaceVariant,
+                      indicatorColor: Theme.of(context).colorScheme.primary,
+                      indicatorWeight: 2.5,
+                      labelStyle: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                      ),
+                      onTap: (_) => setState(() {}), // Trigger rebuild to apply filter
+                      tabs: [
+                        Tab(
+                          child: Text(
+                            AppLocalizations.of(context)!.nextYear,
+                            textAlign: TextAlign.center,
                           ),
                         ),
-                        Text(
-                          "${AppLocalizations.of(context)!.status}: $dueText",
-                          style: TextStyle(
-                            fontWeight: FontWeight.w500,
-                            color:
-                                daysRemaining <= 30
-                                    ? AppColors.urgentReminderText
-                                    : Theme.of(context).colorScheme.primary,
+                        Tab(
+                          child: Text(
+                            AppLocalizations.of(context)!.thisWeek,
+                            textAlign: TextAlign.center,
                           ),
                         ),
-                        Text(
-                          "${AppLocalizations.of(context)!.estimated}: $dueDate ${prediction.predictedAtMileage != null ? '/ ${prediction.predictedAtMileage!.toStringAsFixed(0)} ${localeProvider.mileageUnit}' : ''}",
-                          style: TextStyle(
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onSurface.withValues(alpha: 0.8),
+                        Tab(
+                          child: Text(
+                            AppLocalizations.of(context)!.thisMonth,
+                            textAlign: TextAlign.center,
                           ),
                         ),
                       ],
                     ),
-                    onTap: () {
-                      Navigator.pushNamed(
-                        context,
-                        AppRoutes.vehicleDetailsRoute,
-                        arguments: prediction.vehicle.id,
+                  ),
+                  const SizedBox(height: 24),
+                  Expanded(
+                    child: BlocBuilder<UpcomingMaintenanceCubit, UpcomingMaintenanceState>(
+                      builder: (context, state) {
+                        if (state is UpcomingMaintenanceLoading) {
+                          return Center(
+                            child: CircularProgressIndicator(
+                              color: Theme.of(context).colorScheme.primary,
+                            ),
+                          );
+                        } else if (state is UpcomingMaintenanceError) {
+                          return Center(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  Icons.error_outline,
+                                  size: 64,
+                                  color: Theme.of(context).colorScheme.error,
+                                ),
+                                const SizedBox(height: 16),
+                                Text(
+                                  'Error loading maintenance data',
+                                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                                    color: Theme.of(context).colorScheme.error,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  state.message,
+                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                  ),
+                                  textAlign: TextAlign.center,
+                                ),
+                              ],
+                            ),
+                          );
+                        } else if (state is UpcomingMaintenanceLoaded) {
+                          final displayedPredictions = _filterPredictions(state.allPredictions);
+
+                          if (displayedPredictions.isEmpty) {
+                            return Center(
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(
+                                    Icons.event_note_outlined,
+                                    size: 64,
+                                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                  ),
+                                  const SizedBox(height: 16),
+                                  Text(
+                                    'No upcoming maintenance',
+                                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    'All maintenance items are up to date',
+                                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                    ),
+                                    textAlign: TextAlign.center,
+                                  ),
+                                ],
+                              ),
+                            );
+                          }
+
+                          return ListView.builder(
+                            itemCount: displayedPredictions.length,
+                            itemBuilder: (context, index) {
+                              final prediction = displayedPredictions[index];
+                              final vehicleName = prediction.vehicle.name;
+                              final itemName = prediction.planItem.itemName;
+                              final dueDate = DateFormat.yMMMd(
+                                Localizations.localeOf(context).toLanguageTag(),
+                              ).format(prediction.predictedDueDate);
+                              final daysRemaining =
+                                  prediction.predictedDueDate
+                                      .difference(DateTime.now())
+                                      .inDays;
+                              String dueText =
+                                  daysRemaining >= 0
+                                      ? AppLocalizations.of(context)!.daysLater(daysRemaining)
+                                      : AppLocalizations.of(
+                                        context,
+                                      )!.daysOverdue(-daysRemaining);
+
+                              return Card(
+                                elevation: 1.5,
+                                margin: const EdgeInsets.only(bottom: 12),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: ListTile(
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 10,
+                                  ),
+                                  title: Text(
+                                    itemName,
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w500,
+                                      color: Theme.of(context).colorScheme.onSurface,
+                                    ),
+                                  ),
+                                  subtitle: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        vehicleName,
+                                        style: TextStyle(
+                                          color: Theme.of(
+                                            context,
+                                          ).colorScheme.onSurface.withValues(alpha: 0.8),
+                                        ),
+                                      ),
+                                      Text(
+                                        "${AppLocalizations.of(context)!.status}: $dueText",
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w500,
+                                          color:
+                                              daysRemaining <= 30
+                                                  ? AppColors.urgentReminderText
+                                                  : Theme.of(context).colorScheme.primary,
+                                        ),
+                                      ),
+                                      Text(
+                                        "${AppLocalizations.of(context)!.estimated}: $dueDate ${prediction.predictedAtMileage != null ? '/ ${prediction.predictedAtMileage!.toStringAsFixed(0)} ${localeProvider.mileageUnit}' : ''}",
+                                        style: TextStyle(
+                                          color: Theme.of(
+                                            context,
+                                          ).colorScheme.onSurface.withValues(alpha: 0.8),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  onTap: () {
+                                    Navigator.pushNamed(
+                                      context,
+                                      AppRoutes.vehicleDetailsRoute,
+                                      arguments: prediction.vehicle.id,
+                                    );
+                                  },
+                                ),
+                              );
+                            },
+                          );
+                        }
+                        return Center(
+                          child: Text(
+                            AppLocalizations.of(context)!.loading,
+                            style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            );
+          } else {
+            // Mobile layout
+            return Scaffold(
+              backgroundColor: Theme.of(context).colorScheme.onPrimary,
+              appBar: AppBar(
+                title: Text(
+                  AppLocalizations.of(context)!.upcomingMaintenance,
+                  style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+                ),
+                backgroundColor: Theme.of(context).colorScheme.onPrimary,
+                elevation: 1.0,
+                iconTheme: IconThemeData(
+                  color: Theme.of(context).colorScheme.onSurface,
+                ), // Back button color
+                automaticallyImplyLeading: false,
+                actions: [
+                  BlocBuilder<VehicleCubit, vehicle_list_state_import.VehicleState>(
+                    builder: (context, vehicleState) {
+                      if (vehicleState is vehicle_list_state_import.VehicleLoaded) {
+                        _allVehicles = vehicleState.vehicles;
+                      }
+                      return PopupMenuButton<Vehicle?>(
+                        icon: Icon(
+                          Icons.filter_list,
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.onSurface.withValues(alpha: 0.7),
+                        ),
+                        tooltip: AppLocalizations.of(context)!.filterByVehicle,
+                        onSelected: (Vehicle? vehicle) {
+                          setState(() {
+                            if (vehicle != null &&
+                                vehicle.id == _allVehiclesSentinel.id) {
+                              _selectedVehicleFilter = null;
+                            } else {
+                              _selectedVehicleFilter = vehicle;
+                            }
+                          });
+                        },
+                        itemBuilder: (BuildContext context) {
+                          List<PopupMenuEntry<Vehicle?>> items = [];
+                          items.add(
+                            PopupMenuItem<Vehicle?>(
+                              value: _allVehiclesSentinel,
+                              child: Text(AppLocalizations.of(context)!.allVehicles),
+                            ),
+                          );
+                          items.addAll(
+                            _allVehicles.map((Vehicle vehicle) {
+                              return PopupMenuItem<Vehicle?>(
+                                value: vehicle,
+                                child: Text(vehicle.name),
+                              );
+                            }).toList(),
+                          );
+                          return items;
+                        },
                       );
                     },
                   ),
-                );
-              },
+                ],
+                bottom: TabBar(
+                  controller: _tabController,
+                  labelColor: Theme.of(context).colorScheme.primary,
+                  unselectedLabelColor: Theme.of(
+                    context,
+                  ).colorScheme.onSurface.withValues(alpha: 0.7),
+                  indicatorColor: Theme.of(context).colorScheme.primary,
+                  indicatorWeight: 2.5,
+                  labelStyle: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                  ),
+                  onTap: (_) => setState(() {}), // Trigger rebuild to apply filter
+                  tabs: [
+                    Tab(
+                      child: Text(
+                        AppLocalizations.of(context)!.nextYear,
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                    Tab(
+                      child: Text(
+                        AppLocalizations.of(context)!.thisWeek,
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                    Tab(
+                      child: Text(
+                        AppLocalizations.of(context)!.thisMonth,
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              body: BlocBuilder<UpcomingMaintenanceCubit, UpcomingMaintenanceState>(
+                builder: (context, state) {
+                  if (state is UpcomingMaintenanceLoading) {
+                    return Center(
+                      child: CircularProgressIndicator(
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                    );
+                  } else if (state is UpcomingMaintenanceError) {
+                    return Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.error_outline,
+                            size: 64,
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            'Error loading maintenance data',
+                            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                              color: Theme.of(context).colorScheme.error,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            state.message,
+                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                        ],
+                      ),
+                    );
+                  } else if (state is UpcomingMaintenanceLoaded) {
+                    final displayedPredictions = _filterPredictions(state.allPredictions);
+
+                    if (displayedPredictions.isEmpty) {
+                      return Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.event_note_outlined,
+                              size: 64,
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
+                            ),
+                            const SizedBox(height: 16),
+                            Text(
+                              'No upcoming maintenance',
+                              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'All maintenance items are up to date',
+                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                          ],
+                        ),
+                      );
+                    }
+
+                    return ListView.builder(
+                      padding: const EdgeInsets.all(16),
+                      itemCount: displayedPredictions.length,
+                      itemBuilder: (context, index) {
+                        final prediction = displayedPredictions[index];
+                        final vehicleName = prediction.vehicle.name;
+                        final itemName = prediction.planItem.itemName;
+                        final dueDate = DateFormat.yMMMd(
+                          Localizations.localeOf(context).toLanguageTag(),
+                        ).format(prediction.predictedDueDate);
+                        final daysRemaining =
+                            prediction.predictedDueDate
+                                .difference(DateTime.now())
+                                .inDays;
+                        String dueText =
+                            daysRemaining >= 0
+                                ? AppLocalizations.of(context)!.daysLater(daysRemaining)
+                                : AppLocalizations.of(
+                                  context,
+                                )!.daysOverdue(-daysRemaining);
+
+                        return Card(
+                          elevation: 1.5,
+                          margin: const EdgeInsets.only(bottom: 12),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: ListTile(
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 10,
+                            ),
+                            title: Text(
+                              itemName,
+                              style: TextStyle(
+                                fontWeight: FontWeight.w500,
+                                color: Theme.of(context).colorScheme.onSurface,
+                              ),
+                            ),
+                            subtitle: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  vehicleName,
+                                  style: TextStyle(
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.onSurface.withValues(alpha: 0.8),
+                                  ),
+                                ),
+                                Text(
+                                  "${AppLocalizations.of(context)!.status}: $dueText",
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w500,
+                                    color:
+                                        daysRemaining <= 30
+                                            ? AppColors.urgentReminderText
+                                            : Theme.of(context).colorScheme.primary,
+                                  ),
+                                ),
+                                Text(
+                                  "${AppLocalizations.of(context)!.estimated}: $dueDate ${prediction.predictedAtMileage != null ? '/ ${prediction.predictedAtMileage!.toStringAsFixed(0)} ${localeProvider.mileageUnit}' : ''}",
+                                  style: TextStyle(
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.onSurface.withValues(alpha: 0.8),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            onTap: () {
+                              Navigator.pushNamed(
+                                context,
+                                AppRoutes.vehicleDetailsRoute,
+                                arguments: prediction.vehicle.id,
+                              );
+                            },
+                          ),
+                        );
+                      },
+                    );
+                  }
+                  return Center(
+                    child: Text(
+                      AppLocalizations.of(context)!.loading,
+                      style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+                    ),
+                  );
+                },
+              ),
             );
           }
-          return Center(
-            child: Text(
-              AppLocalizations.of(context)!.loading,
-              style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
-            ),
-          );
         },
       ),
-      bottomNavigationBar: const MainBottomNavigationBar(
-        currentIndex: 2,
-      ), // Index for Upcoming Maintenance
     );
   }
 }

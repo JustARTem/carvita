@@ -11,8 +11,7 @@ import 'package:carvita/i18n/generated/app_localizations.dart';
 import 'package:carvita/presentation/manager/upcoming_maintenance/upcoming_maintenance_cubit.dart';
 import 'package:carvita/presentation/manager/vehicle_list/vehicle_cubit.dart';
 import 'package:carvita/presentation/manager/vehicle_list/vehicle_state.dart';
-import 'package:carvita/presentation/screens/common_widgets/desktop_sidebar.dart';
-import 'package:carvita/presentation/screens/common_widgets/main_bottom_navigation_bar.dart';
+import 'package:carvita/presentation/screens/common_widgets/adaptive_navigation.dart';
 
 class VehicleListScreen extends StatefulWidget {
   const VehicleListScreen({super.key});
@@ -387,48 +386,38 @@ class _VehicleListScreenState extends State<VehicleListScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return ResponsiveBuilder(
-      builder: (context, isDesktop) {
-        if (isDesktop) {
-          // Desktop layout with sidebar
-          return Scaffold(
-            backgroundColor: Theme.of(context).colorScheme.background,
-            body: Row(
-              children: [
-                // Sidebar
-                DesktopSidebar(currentIndex: 1),
-                // Main content
-                Expanded(
-                  child: _buildDesktopContent(context),
-                ),
-              ],
-            ),
-          );
-        } else {
-          // Mobile layout
-          return Scaffold(
-            backgroundColor: Theme.of(context).colorScheme.onPrimary,
-            appBar: AppBar(
-              title: Text(
-                AppLocalizations.of(context)!.myVehicles,
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurface,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
+    return AdaptiveNavigation(
+      currentIndex: 1,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final isDesktop = constraints.maxWidth >= 1270;
+          
+          if (isDesktop) {
+            return _buildDesktopContent(context);
+          } else {
+            return Scaffold(
               backgroundColor: Theme.of(context).colorScheme.onPrimary,
-              elevation: 1,
-              shadowColor: Colors.black.withValues(alpha: 0.7),
-            ),
-            body: _buildMobileContent(context),
-            floatingActionButton: FloatingActionButton(
-              onPressed: () => Navigator.pushNamed(context, AppRoutes.addVehicleRoute),
-              child: const Icon(Icons.add),
-            ),
-            bottomNavigationBar: const MainBottomNavigationBar(currentIndex: 1),
-          );
-        }
-      },
+              appBar: AppBar(
+                title: Text(
+                  AppLocalizations.of(context)!.myVehicles,
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurface,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                backgroundColor: Theme.of(context).colorScheme.onPrimary,
+                elevation: 1,
+                shadowColor: Colors.black.withValues(alpha: 0.7),
+              ),
+              body: _buildMobileContent(context),
+              floatingActionButton: FloatingActionButton(
+                onPressed: () => Navigator.pushNamed(context, AppRoutes.addVehicleRoute),
+                child: const Icon(Icons.add),
+              ),
+            );
+          }
+        },
+      ),
     );
   }
 }

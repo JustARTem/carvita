@@ -19,8 +19,7 @@ import 'package:carvita/presentation/manager/upcoming_maintenance/upcoming_maint
 import 'package:carvita/presentation/manager/upcoming_maintenance/upcoming_maintenance_state.dart';
 import 'package:carvita/presentation/manager/vehicle_list/vehicle_cubit.dart';
 import 'package:carvita/presentation/manager/vehicle_list/vehicle_state.dart';
-import 'package:carvita/presentation/screens/common_widgets/desktop_sidebar.dart';
-import 'package:carvita/presentation/screens/common_widgets/main_bottom_navigation_bar.dart';
+import 'package:carvita/presentation/screens/common_widgets/adaptive_navigation.dart';
 import 'package:carvita/presentation/screens/dashboard/widgets/quick_action_button.dart';
 import 'package:carvita/presentation/screens/dashboard/widgets/vehicle_summary_card.dart';
 
@@ -563,38 +562,25 @@ class _DashboardScreenState extends State<DashboardScreen>
     );
   }
 
-  @override
+    @override
   Widget build(BuildContext context) {
-    return ResponsiveBuilder(
-      builder: (context, isDesktop) {
-        if (isDesktop) {
-          // Desktop layout with sidebar
-          return Scaffold(
-            backgroundColor: Theme.of(context).colorScheme.background,
-            body: Row(
-              children: [
-                // Sidebar
-                DesktopSidebar(currentIndex: 0),
-                // Main content
-                Expanded(
-                  child: _buildDesktopContent(context),
-                ),
-              ],
-            ),
-          );
-                 } else {
-           // Mobile layout
-           final themeExtensions = Theme.of(context).extension<AppThemeExtensions>()!;
-           return Scaffold(
-             backgroundColor: Theme.of(context).colorScheme.onPrimary,
-             body: GradientBackground(
-               gradient: themeExtensions.primaryGradient,
-               child: _buildMobileContent(context),
-             ),
-             bottomNavigationBar: const MainBottomNavigationBar(currentIndex: 0),
-           );
-         }
-      },
+    return AdaptiveNavigation(
+      currentIndex: 0,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final isDesktop = constraints.maxWidth >= 1270;
+          
+          if (isDesktop) {
+            return _buildDesktopContent(context);
+          } else {
+            final themeExtensions = Theme.of(context).extension<AppThemeExtensions>()!;
+            return GradientBackground(
+              gradient: themeExtensions.primaryGradient,
+              child: _buildMobileContent(context),
+            );
+          }
+        },
+      ),
     );
   }
 }

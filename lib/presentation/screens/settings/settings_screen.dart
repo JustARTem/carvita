@@ -30,7 +30,7 @@ import 'package:carvita/presentation/manager/locale_provider.dart';
 import 'package:carvita/presentation/manager/theme_provider.dart';
 import 'package:carvita/presentation/manager/upcoming_maintenance/upcoming_maintenance_cubit.dart';
 import 'package:carvita/presentation/manager/vehicle_list/vehicle_cubit.dart';
-import 'package:carvita/presentation/screens/common_widgets/main_bottom_navigation_bar.dart';
+import 'package:carvita/presentation/screens/common_widgets/adaptive_navigation.dart';
 
 import 'package:carvita/presentation/manager/vehicle_list/vehicle_state.dart'
     as vehicle_list_state_import;
@@ -911,287 +911,581 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final themeProvider = context.watch<ThemeProvider>();
     final themeExtensions = Theme.of(context).extension<AppThemeExtensions>()!;
 
-    return GradientBackground(
-      gradient: themeExtensions.primaryGradient,
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        appBar: AppBar(
-          automaticallyImplyLeading: false,
-          title: Text(AppLocalizations.of(context)!.navSettings),
-          backgroundColor: Theme.of(
-            context,
-          ).colorScheme.inverseSurface.withValues(alpha: 0.1),
-          elevation: 0,
-        ),
-        body: ListView(
-          padding: const EdgeInsets.only(bottom: 20),
-          children: [
-            _buildSettingsCard(
-              title: AppLocalizations.of(context)!.notification,
-              children: [
-                _buildSettingItem(
-                  icon: Icons.notifications_active_outlined,
-                  label: AppLocalizations.of(context)!.notificationEnabled,
-                  trailing: Switch(
-                    value: _maintenanceRemindersEnabled,
-                    onChanged: (bool value) async {
-                      if (!value) {
-                        await _preferencesService.setNotificationsEnabled(
-                          value,
-                        );
-                        setState(() => _maintenanceRemindersEnabled = value);
-                        await _notificationService.cancelAllNotifications();
-                      } else {
-                        bool notificationsEnabled =
-                            await _notificationService.checkPermissions();
-                        if (!notificationsEnabled) {
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  AppLocalizations.of(
-                                    context,
-                                  )!.errNotificationPermission,
-                                ),
-                                backgroundColor: AppColors.urgentReminderText,
-                              ),
-                            );
-                          }
-                          return;
-                        }
-                        await _preferencesService.setNotificationsEnabled(
-                          value,
-                        );
-                        setState(() => _maintenanceRemindersEnabled = value);
-                        _triggerNotificationReschedule();
-                      }
-                    },
-                    activeColor: Theme.of(context).colorScheme.primary,
-                  ),
-                ),
-                _buildSettingItem(
-                  icon: Icons.schedule_outlined,
-                  label:
-                      AppLocalizations.of(context)!.notificationLeadTimeLabel,
-                  value: AppLocalizations.of(
-                    context,
-                  )!.notificationLeadTime(_selectedLeadTimeDays),
-                  onTap: () => _showSelectReminderLeadTimeDialog(context),
-                ),
-              ],
-            ),
-            _buildSettingsCard(
-              title: AppLocalizations.of(context)!.dashboardTitle,
-              children: [
-                _buildSettingItem(
-                  icon: Icons.star_border_purple500_outlined,
-                  label: AppLocalizations.of(context)!.defaultVehicle,
-                  value:
-                      _currentDefaultVehicleId == null
-                          ? AppLocalizations.of(context)!.notSet
-                          : _defaultVehicleName,
-                  onTap: () {
-                    if (vehicleState
-                        is vehicle_list_state_import.VehicleLoaded) {
-                      if (vehicleState.vehicles.isNotEmpty) {
-                        _showSelectDefaultVehicleDialog(
-                          context,
-                          vehicleState.vehicles,
-                        );
-                      } else {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              AppLocalizations.of(context)!.noVehicles,
-                            ),
-                            backgroundColor:
-                                Theme.of(context).colorScheme.primary,
-                          ),
-                        );
-                      }
-                    } else {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(AppLocalizations.of(context)!.loading),
-                          backgroundColor:
-                              Theme.of(context).colorScheme.primary,
-                        ),
-                      );
-                      context.read<VehicleCubit>().fetchVehicles();
-                    }
-                  },
-                ),
-                _buildSettingItem(
-                  icon: Icons.hourglass_bottom_outlined,
-                  label: AppLocalizations.of(context)!.reminderThresholdSetting,
-                  value: _selectedThreshold.displayString(context),
-                  onTap: () => _showSelectReminderThresholdDialog(context),
-                ),
-                _buildSettingItem(
-                  icon: Icons.checklist_outlined,
-                  label: AppLocalizations.of(context)!.reminderDisplayItemCount,
-                  value: AppLocalizations.of(
-                    context,
-                  )!.itemCount(_selectedReminderItemCount),
-                  onTap: () => _showSelectReminderItemCountDialog(context),
-                ),
-              ],
-            ),
-            _buildSettingsCard(
-              title: AppLocalizations.of(context)!.general,
-              children: [
-                _buildSettingItem(
-                  icon: Icons.language_outlined,
-                  label: AppLocalizations.of(context)!.language,
-                  value: localeProvider.getCurrentLocaleDisplayString(context),
-                  onTap:
-                      () => _showSelectLanguageDialog(context, localeProvider),
-                ),
-                _buildSettingItem(
-                  icon: Icons.straighten_outlined,
-                  label: AppLocalizations.of(context)!.mileageUnitLabel,
-                  value: AppLocalizations.of(
-                    context,
-                  )!.mileageUnit(localeProvider.mileageUnit),
-                  onTap:
-                      () =>
-                          _showSelectMileageUnitDialog(context, localeProvider),
-                ),
-                _buildSettingItem(
-                  icon: Icons.brightness_6_outlined,
-                  label: AppLocalizations.of(context)!.theme,
-                  value: themeProvider.themePreference.displayString(context),
-                  onTap: () => _showSelectThemeDialog(context, themeProvider),
-                ),
-                if (themeProvider.themePreference == AppThemePreference.custom)
-                  _buildSettingItem(
-                    icon: Icons.color_lens_outlined,
-                    label: AppLocalizations.of(context)!.themeColor,
-                    trailing: Container(
-                      width: 24,
-                      height: 24,
-                      decoration: BoxDecoration(
-                        color:
-                            themeProvider.customSeedColor ??
-                            Theme.of(context).colorScheme.primary,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: Theme.of(context).colorScheme.outline,
-                        ),
-                      ),
+    return AdaptiveNavigation(
+      currentIndex: 3,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final isDesktop = constraints.maxWidth >= 1270;
+          
+          if (isDesktop) {
+            // Desktop layout
+            return Container(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    AppLocalizations.of(context)!.navSettings,
+                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: Theme.of(context).colorScheme.onSurface,
                     ),
-                    onTap: () => _showColorPicker(context, themeProvider),
                   ),
-              ],
-            ),
-            _buildSettingsCard(
-              title: AppLocalizations.of(context)!.data,
-              children: [
-                _buildSettingItem(
-                  icon: Icons.cloud_download_outlined,
-                  label: AppLocalizations.of(context)!.restoreData,
-                  onTap: _isImporting ? null : _importDatabase,
-                  trailing:
-                      _isImporting
-                          ? SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Theme.of(context).colorScheme.primary,
+                  const SizedBox(height: 32),
+                  Expanded(
+                    child: ListView(
+                      children: [
+                        _buildSettingsCard(
+                          title: AppLocalizations.of(context)!.notification,
+                          children: [
+                            _buildSettingItem(
+                              icon: Icons.notifications_active_outlined,
+                              label: AppLocalizations.of(context)!.notificationEnabled,
+                              trailing: Switch(
+                                value: _maintenanceRemindersEnabled,
+                                onChanged: (bool value) async {
+                                  if (!value) {
+                                    await _preferencesService.setNotificationsEnabled(
+                                      value,
+                                    );
+                                    setState(() => _maintenanceRemindersEnabled = value);
+                                    await _notificationService.cancelAllNotifications();
+                                  } else {
+                                    bool notificationsEnabled =
+                                        await _notificationService.checkPermissions();
+                                    if (!notificationsEnabled) {
+                                      if (context.mounted) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          SnackBar(
+                                            content: Text(
+                                              AppLocalizations.of(
+                                                context,
+                                              )!.errNotificationPermission,
+                                            ),
+                                            backgroundColor: AppColors.urgentReminderText,
+                                          ),
+                                        );
+                                      }
+                                      return;
+                                    }
+                                    await _preferencesService.setNotificationsEnabled(
+                                      value,
+                                    );
+                                    setState(() => _maintenanceRemindersEnabled = value);
+                                    _triggerNotificationReschedule();
+                                  }
+                                },
+                                activeColor: Theme.of(context).colorScheme.primary,
+                              ),
                             ),
-                          )
-                          : Icon(
-                            Icons.chevron_right,
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onSurface.withValues(alpha: 0.5),
-                          ),
-                ),
-                _buildSettingItem(
-                  icon: Icons.ios_share_outlined,
-                  label: AppLocalizations.of(context)!.exportData,
-                  onTap: _isExporting ? null : _exportDatabase,
-                  trailing:
-                      _isExporting
-                          ? SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Theme.of(context).colorScheme.primary,
+                            _buildSettingItem(
+                              icon: Icons.schedule_outlined,
+                              label:
+                                  AppLocalizations.of(context)!.notificationLeadTimeLabel,
+                              value: AppLocalizations.of(
+                                context,
+                              )!.notificationLeadTime(_selectedLeadTimeDays),
+                              onTap: () => _showSelectReminderLeadTimeDialog(context),
                             ),
-                          )
-                          : Icon(
-                            Icons.chevron_right,
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onSurface.withValues(alpha: 0.5),
-                          ),
-                ),
-              ],
-            ),
-            _buildSettingsCard(
-              title: AppLocalizations.of(context)!.about,
-              children: [
-                _buildSettingItem(
-                  icon: Icons.info_outline,
-                  label: AppLocalizations.of(context)!.appVersionEntry,
-                  value: _packageInfo.version,
-                ),
-                _buildSettingItem(
-                  icon: Icons.help_outline,
-                  label: AppLocalizations.of(context)!.helpAndSupport,
-                  onTap: () {
-                    final url = Uri.parse('https://github.com/JeziL/carvita');
-                    launchUrl(url);
-                  },
-                ),
-                _buildSettingItem(
-                  icon: Icons.shield_outlined,
-                  label: AppLocalizations.of(context)!.privacyPolicy,
-                  onTap: () {
-                    Navigator.pushNamed(context, AppRoutes.privacyRoute);
-                  },
-                ),
-                _buildSettingItem(
-                  icon: Icons.copyright_outlined,
-                  label: AppLocalizations.of(context)!.openSourceLicenses,
-                  onTap: () {
-                    ThemeData theme = Theme.of(context);
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder:
-                            (context) => Theme(
-                              data: theme.copyWith(
-                                appBarTheme: theme.appBarTheme.copyWith(
-                                  titleTextStyle: theme
-                                      .appBarTheme
-                                      .titleTextStyle
-                                      ?.copyWith(
-                                        color: theme.colorScheme.onSurface,
+                          ],
+                        ),
+                        _buildSettingsCard(
+                          title: AppLocalizations.of(context)!.dashboardTitle,
+                          children: [
+                            _buildSettingItem(
+                              icon: Icons.star_border_purple500_outlined,
+                              label: AppLocalizations.of(context)!.defaultVehicle,
+                              value:
+                                  _currentDefaultVehicleId == null
+                                      ? AppLocalizations.of(context)!.notSet
+                                      : _defaultVehicleName,
+                              onTap: () {
+                                if (vehicleState
+                                    is vehicle_list_state_import.VehicleLoaded) {
+                                  if (vehicleState.vehicles.isNotEmpty) {
+                                    _showSelectDefaultVehicleDialog(
+                                      context,
+                                      vehicleState.vehicles,
+                                    );
+                                  } else {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          AppLocalizations.of(context)!.noVehicles,
+                                        ),
+                                        backgroundColor:
+                                            Theme.of(context).colorScheme.primary,
                                       ),
-                                  iconTheme: IconThemeData(
+                                    );
+                                  }
+                                } else {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(AppLocalizations.of(context)!.loading),
+                                      backgroundColor:
+                                          Theme.of(context).colorScheme.primary,
+                                    ),
+                                  );
+                                  context.read<VehicleCubit>().fetchVehicles();
+                                }
+                              },
+                            ),
+                            _buildSettingItem(
+                              icon: Icons.hourglass_bottom_outlined,
+                              label: AppLocalizations.of(context)!.reminderThresholdSetting,
+                              value: _selectedThreshold.displayString(context),
+                              onTap: () => _showSelectReminderThresholdDialog(context),
+                            ),
+                            _buildSettingItem(
+                              icon: Icons.checklist_outlined,
+                              label: AppLocalizations.of(context)!.reminderDisplayItemCount,
+                              value: AppLocalizations.of(
+                                context,
+                              )!.itemCount(_selectedReminderItemCount),
+                              onTap: () => _showSelectReminderItemCountDialog(context),
+                            ),
+                          ],
+                        ),
+                        _buildSettingsCard(
+                          title: AppLocalizations.of(context)!.general,
+                          children: [
+                            _buildSettingItem(
+                              icon: Icons.language_outlined,
+                              label: AppLocalizations.of(context)!.language,
+                              value: localeProvider.getCurrentLocaleDisplayString(context),
+                              onTap:
+                                  () => _showSelectLanguageDialog(context, localeProvider),
+                            ),
+                            _buildSettingItem(
+                              icon: Icons.straighten_outlined,
+                              label: AppLocalizations.of(context)!.mileageUnitLabel,
+                              value: AppLocalizations.of(
+                                context,
+                              )!.mileageUnit(localeProvider.mileageUnit),
+                              onTap:
+                                  () =>
+                                      _showSelectMileageUnitDialog(context, localeProvider),
+                            ),
+                            _buildSettingItem(
+                              icon: Icons.brightness_6_outlined,
+                              label: AppLocalizations.of(context)!.theme,
+                              value: themeProvider.themePreference.displayString(context),
+                              onTap: () => _showSelectThemeDialog(context, themeProvider),
+                            ),
+                            if (themeProvider.themePreference == AppThemePreference.custom)
+                              _buildSettingItem(
+                                icon: Icons.color_lens_outlined,
+                                label: AppLocalizations.of(context)!.themeColor,
+                                trailing: Container(
+                                  width: 24,
+                                  height: 24,
+                                  decoration: BoxDecoration(
                                     color:
-                                        Theme.of(context).colorScheme.onSurface,
+                                        themeProvider.customSeedColor ??
+                                        Theme.of(context).colorScheme.primary,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: Theme.of(context).colorScheme.outline,
+                                    ),
                                   ),
                                 ),
+                                onTap: () => _showColorPicker(context, themeProvider),
                               ),
-                              child: LicensePage(
-                                applicationVersion: _packageInfo.version,
+                          ],
+                        ),
+                        _buildSettingsCard(
+                          title: AppLocalizations.of(context)!.data,
+                          children: [
+                            _buildSettingItem(
+                              icon: Icons.cloud_download_outlined,
+                              label: AppLocalizations.of(context)!.restoreData,
+                              onTap: _isImporting ? null : _importDatabase,
+                              trailing:
+                                  _isImporting
+                                      ? SizedBox(
+                                        width: 20,
+                                        height: 20,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: Theme.of(context).colorScheme.primary,
+                                        ),
+                                      )
+                                      : Icon(
+                                        Icons.chevron_right,
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.onSurface.withValues(alpha: 0.5),
+                                      ),
+                            ),
+                            _buildSettingItem(
+                              icon: Icons.ios_share_outlined,
+                              label: AppLocalizations.of(context)!.exportData,
+                              onTap: _isExporting ? null : _exportDatabase,
+                              trailing:
+                                  _isExporting
+                                      ? SizedBox(
+                                        width: 20,
+                                        height: 20,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: Theme.of(context).colorScheme.primary,
+                                        ),
+                                      )
+                                      : Icon(
+                                        Icons.chevron_right,
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.onSurface.withValues(alpha: 0.5),
+                                      ),
+                            ),
+                          ],
+                        ),
+                        _buildSettingsCard(
+                          title: AppLocalizations.of(context)!.about,
+                          children: [
+                            _buildSettingItem(
+                              icon: Icons.info_outline,
+                              label: AppLocalizations.of(context)!.appVersionEntry,
+                              value: _packageInfo.version,
+                            ),
+                            _buildSettingItem(
+                              icon: Icons.help_outline,
+                              label: AppLocalizations.of(context)!.helpAndSupport,
+                              onTap: () {
+                                final url = Uri.parse('https://github.com/JeziL/carvita');
+                                launchUrl(url);
+                              },
+                            ),
+                            _buildSettingItem(
+                              icon: Icons.shield_outlined,
+                              label: AppLocalizations.of(context)!.privacyPolicy,
+                              onTap: () {
+                                Navigator.pushNamed(context, AppRoutes.privacyRoute);
+                              },
+                            ),
+                            _buildSettingItem(
+                              icon: Icons.copyright_outlined,
+                              label: AppLocalizations.of(context)!.openSourceLicenses,
+                              onTap: () {
+                                ThemeData theme = Theme.of(context);
+                                Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder:
+                                        (context) => Theme(
+                                          data: theme.copyWith(
+                                            appBarTheme: theme.appBarTheme.copyWith(
+                                              titleTextStyle: theme
+                                                  .appBarTheme
+                                                  .titleTextStyle
+                                                  ?.copyWith(
+                                                    color: theme.colorScheme.onSurface,
+                                                  ),
+                                              iconTheme: IconThemeData(
+                                                color:
+                                                    Theme.of(context).colorScheme.onSurface,
+                                              ),
+                                            ),
+                                          ),
+                                          child: LicensePage(
+                                            applicationVersion: _packageInfo.version,
+                                          ),
+                                        ),
+                                  ),
+                                );
+                              },
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            );
+          } else {
+            // Mobile layout
+            return GradientBackground(
+              gradient: themeExtensions.primaryGradient,
+              child: Scaffold(
+                backgroundColor: Colors.transparent,
+                appBar: AppBar(
+                  automaticallyImplyLeading: false,
+                  title: Text(AppLocalizations.of(context)!.navSettings),
+                  backgroundColor: Theme.of(
+                    context,
+                  ).colorScheme.inverseSurface.withValues(alpha: 0.1),
+                  elevation: 0,
+                ),
+                body: ListView(
+                  padding: const EdgeInsets.only(bottom: 20),
+                  children: [
+                    _buildSettingsCard(
+                      title: AppLocalizations.of(context)!.notification,
+                      children: [
+                        _buildSettingItem(
+                          icon: Icons.notifications_active_outlined,
+                          label: AppLocalizations.of(context)!.notificationEnabled,
+                          trailing: Switch(
+                            value: _maintenanceRemindersEnabled,
+                            onChanged: (bool value) async {
+                              if (!value) {
+                                await _preferencesService.setNotificationsEnabled(
+                                  value,
+                                );
+                                setState(() => _maintenanceRemindersEnabled = value);
+                                await _notificationService.cancelAllNotifications();
+                              } else {
+                                bool notificationsEnabled =
+                                    await _notificationService.checkPermissions();
+                                if (!notificationsEnabled) {
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          AppLocalizations.of(
+                                            context,
+                                          )!.errNotificationPermission,
+                                        ),
+                                        backgroundColor: AppColors.urgentReminderText,
+                                      ),
+                                    );
+                                  }
+                                  return;
+                                }
+                                await _preferencesService.setNotificationsEnabled(
+                                  value,
+                                );
+                                setState(() => _maintenanceRemindersEnabled = value);
+                                _triggerNotificationReschedule();
+                              }
+                            },
+                            activeColor: Theme.of(context).colorScheme.primary,
+                          ),
+                        ),
+                        _buildSettingItem(
+                          icon: Icons.schedule_outlined,
+                          label:
+                              AppLocalizations.of(context)!.notificationLeadTimeLabel,
+                          value: AppLocalizations.of(
+                            context,
+                          )!.notificationLeadTime(_selectedLeadTimeDays),
+                          onTap: () => _showSelectReminderLeadTimeDialog(context),
+                        ),
+                      ],
+                    ),
+                    _buildSettingsCard(
+                      title: AppLocalizations.of(context)!.dashboardTitle,
+                      children: [
+                        _buildSettingItem(
+                          icon: Icons.star_border_purple500_outlined,
+                          label: AppLocalizations.of(context)!.defaultVehicle,
+                          value:
+                              _currentDefaultVehicleId == null
+                                  ? AppLocalizations.of(context)!.notSet
+                                  : _defaultVehicleName,
+                          onTap: () {
+                            if (vehicleState
+                                is vehicle_list_state_import.VehicleLoaded) {
+                              if (vehicleState.vehicles.isNotEmpty) {
+                                _showSelectDefaultVehicleDialog(
+                                  context,
+                                  vehicleState.vehicles,
+                                );
+                              } else {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      AppLocalizations.of(context)!.noVehicles,
+                                    ),
+                                    backgroundColor:
+                                        Theme.of(context).colorScheme.primary,
+                                  ),
+                                );
+                              }
+                            } else {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(AppLocalizations.of(context)!.loading),
+                                  backgroundColor:
+                                      Theme.of(context).colorScheme.primary,
+                                ),
+                              );
+                              context.read<VehicleCubit>().fetchVehicles();
+                            }
+                          },
+                        ),
+                        _buildSettingItem(
+                          icon: Icons.hourglass_bottom_outlined,
+                          label: AppLocalizations.of(context)!.reminderThresholdSetting,
+                          value: _selectedThreshold.displayString(context),
+                          onTap: () => _showSelectReminderThresholdDialog(context),
+                        ),
+                        _buildSettingItem(
+                          icon: Icons.checklist_outlined,
+                          label: AppLocalizations.of(context)!.reminderDisplayItemCount,
+                          value: AppLocalizations.of(
+                            context,
+                          )!.itemCount(_selectedReminderItemCount),
+                          onTap: () => _showSelectReminderItemCountDialog(context),
+                        ),
+                      ],
+                    ),
+                    _buildSettingsCard(
+                      title: AppLocalizations.of(context)!.general,
+                      children: [
+                        _buildSettingItem(
+                          icon: Icons.language_outlined,
+                          label: AppLocalizations.of(context)!.language,
+                          value: localeProvider.getCurrentLocaleDisplayString(context),
+                          onTap:
+                              () => _showSelectLanguageDialog(context, localeProvider),
+                        ),
+                        _buildSettingItem(
+                          icon: Icons.straighten_outlined,
+                          label: AppLocalizations.of(context)!.mileageUnitLabel,
+                          value: AppLocalizations.of(
+                            context,
+                          )!.mileageUnit(localeProvider.mileageUnit),
+                          onTap:
+                              () =>
+                                  _showSelectMileageUnitDialog(context, localeProvider),
+                        ),
+                        _buildSettingItem(
+                          icon: Icons.brightness_6_outlined,
+                          label: AppLocalizations.of(context)!.theme,
+                          value: themeProvider.themePreference.displayString(context),
+                          onTap: () => _showSelectThemeDialog(context, themeProvider),
+                        ),
+                        if (themeProvider.themePreference == AppThemePreference.custom)
+                          _buildSettingItem(
+                            icon: Icons.color_lens_outlined,
+                            label: AppLocalizations.of(context)!.themeColor,
+                            trailing: Container(
+                              width: 24,
+                              height: 24,
+                              decoration: BoxDecoration(
+                                color:
+                                    themeProvider.customSeedColor ??
+                                    Theme.of(context).colorScheme.primary,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: Theme.of(context).colorScheme.outline,
+                                ),
                               ),
                             ),
-                      ),
-                    );
-                  },
+                            onTap: () => _showColorPicker(context, themeProvider),
+                          ),
+                      ],
+                    ),
+                    _buildSettingsCard(
+                      title: AppLocalizations.of(context)!.data,
+                      children: [
+                        _buildSettingItem(
+                          icon: Icons.cloud_download_outlined,
+                          label: AppLocalizations.of(context)!.restoreData,
+                          onTap: _isImporting ? null : _importDatabase,
+                          trailing:
+                              _isImporting
+                                  ? SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Theme.of(context).colorScheme.primary,
+                                    ),
+                                  )
+                                  : Icon(
+                                    Icons.chevron_right,
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.onSurface.withValues(alpha: 0.5),
+                                  ),
+                        ),
+                        _buildSettingItem(
+                          icon: Icons.ios_share_outlined,
+                          label: AppLocalizations.of(context)!.exportData,
+                          onTap: _isExporting ? null : _exportDatabase,
+                          trailing:
+                              _isExporting
+                                  ? SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Theme.of(context).colorScheme.primary,
+                                    ),
+                                  )
+                                  : Icon(
+                                    Icons.chevron_right,
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.onSurface.withValues(alpha: 0.5),
+                                  ),
+                        ),
+                      ],
+                    ),
+                    _buildSettingsCard(
+                      title: AppLocalizations.of(context)!.about,
+                      children: [
+                        _buildSettingItem(
+                          icon: Icons.info_outline,
+                          label: AppLocalizations.of(context)!.appVersionEntry,
+                          value: _packageInfo.version,
+                        ),
+                        _buildSettingItem(
+                          icon: Icons.help_outline,
+                          label: AppLocalizations.of(context)!.helpAndSupport,
+                          onTap: () {
+                            final url = Uri.parse('https://github.com/JeziL/carvita');
+                            launchUrl(url);
+                          },
+                        ),
+                        _buildSettingItem(
+                          icon: Icons.shield_outlined,
+                          label: AppLocalizations.of(context)!.privacyPolicy,
+                          onTap: () {
+                            Navigator.pushNamed(context, AppRoutes.privacyRoute);
+                          },
+                        ),
+                        _buildSettingItem(
+                          icon: Icons.copyright_outlined,
+                          label: AppLocalizations.of(context)!.openSourceLicenses,
+                          onTap: () {
+                            ThemeData theme = Theme.of(context);
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder:
+                                    (context) => Theme(
+                                      data: theme.copyWith(
+                                        appBarTheme: theme.appBarTheme.copyWith(
+                                          titleTextStyle: theme
+                                              .appBarTheme
+                                              .titleTextStyle
+                                              ?.copyWith(
+                                                color: theme.colorScheme.onSurface,
+                                              ),
+                                          iconTheme: IconThemeData(
+                                            color:
+                                                Theme.of(context).colorScheme.onSurface,
+                                          ),
+                                        ),
+                                      ),
+                                      child: LicensePage(
+                                        applicationVersion: _packageInfo.version,
+                                      ),
+                                    ),
+                              ),
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ],
-        ),
-        bottomNavigationBar: const MainBottomNavigationBar(
-          currentIndex: 3,
-        ), // Index for Settings
+              ),
+            );
+          }
+        },
       ),
     );
   }
